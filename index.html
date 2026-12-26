@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>face-words</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <!-- Lienzo donde three.js dibuja las palabras -->
+  <canvas id="scene"></canvas>
+
+  <!-- Cursor y etiqueta: idioma en español y la frase en ese idioma -->
+  <div id="cursor">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+      <path d="M4 2 L4 20 L9 15 L12.5 22 L15.5 20.5 L12 14 L19 14 Z"
+            fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round" />
+    </svg>
+    <div id="tooltip">
+      <div id="tooltip-lang"></div>
+      <div id="tooltip-text"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

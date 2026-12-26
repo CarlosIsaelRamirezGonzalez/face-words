@@ -1,0 +1,7 @@
+# Dependencias de tools/landmarks.py (detección de la cara).
+# Son las mismas que usa Face-recognizer; si ya tienes su entorno, no hace falta
+# instalar nada.
+insightface==2.1
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+numpy==2.5.5
