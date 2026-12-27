@@ -12,6 +12,13 @@ un reel donde una foto se arma con palabras y un cursor le devuelve el color.
    frase en ese idioma (por ejemplo, *TURCO · Seni seviyorum*).
 3. **Macro:** un clic acerca la cámara 3.2×. Acercada funciona como lupa: lo que está
    debajo del cursor es lo que se ve aumentado. Otro clic la aleja.
+4. **Paletas:** las teclas **1**, **2** y **3** cambian el color de las letras (o **P** para pasar a la
+   siguiente) y la elegida se recuerda. **Foto** usa los colores reales de la foto, apagados; **Cálido**
+   le da a cada idioma un tono entre rosa, durazno y ámbar; **Clásico** es gris. Las tres bajan las luces
+   (ninguna letra llega a blanco puro y el resplandor solo toca lo más claro) para que de noche no
+   deslumbre. Se ajustan en `CONFIG.palettes`.
+5. **Loop:** un doble clic regresa la cámara con zoom al primer "Te amo" y repite
+   la intro, para grabar la animación en bucle.
 
 ## Cómo correrlo
 

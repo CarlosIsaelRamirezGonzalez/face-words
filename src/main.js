@@ -8,7 +8,7 @@ import { CONFIG } from './config.js';
 import { PHRASES } from './phrases.js';
 import { buildAtlas } from './atlas.js';
 import { layoutWords, seededRandom } from './layout.js';
-import { buildIntro, sample } from './timeline.js';
+import { buildIntro, buildRewind, sample } from './timeline.js';
 import { wordsVertex, wordsFragment, backdropVertex, backdropFragment } from './shaders.js';
 
 // ── Escena, cámara y brillo ──────────────────────────────────────────────────────
@@ -26,7 +26,8 @@ camera.position.z = 10;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.5, 0.6);
+// Umbral alto: solo resplandece lo más claro, no toda la cara.
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.5, 0.72);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -47,7 +48,48 @@ const uniforms = {
   uWarm: { value: new THREE.Color(1.0, 0.62, 0.32) },
   uLevels: { value: new THREE.Vector2(0.06, 0.78) },
   uFace: { value: new THREE.Vector4(0, 0, 1000, 1000) },
+  uPalette: { value: 0 },
+  uMaxBright: { value: 0.78 },
+  uSaturation: { value: 0.4 },
+  uSoloColor: { value: new THREE.Color(1, 1, 1) },
 };
+
+// ── Paleta ───────────────────────────────────────────────────────────────────────
+// Teclas 1, 2 y 3 eligen la paleta (ver CONFIG.palettes); P pasa a la siguiente.
+// La elegida se guarda para la próxima vez. Al cambiar aparece su nombre un
+// momento, abajo a la izquierda.
+const PALETTE_KEY = 'face-words.palette';
+let palette = CONFIG.palettes[0];
+
+function setPalette(index, announce = false) {
+  const i = (index + CONFIG.palettes.length) % CONFIG.palettes.length;
+  palette = CONFIG.palettes[i];
+  uniforms.uPalette.value = i;
+  uniforms.uMaxBright.value = palette.maxBright;
+  uniforms.uSaturation.value = palette.saturation;
+  uniforms.uSoloColor.value.setRGB(...palette.solo);
+  localStorage.setItem(PALETTE_KEY, String(i));
+  if (announce) showToast(`Paleta: ${palette.name}`);
+}
+
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('on'), 1200);
+}
+
+const savedPalette = Number(localStorage.getItem(PALETTE_KEY));
+setPalette(Number.isInteger(savedPalette) && localStorage.getItem(PALETTE_KEY) !== null ? savedPalette : CONFIG.defaultPalette);
+
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= CONFIG.palettes.length) setPalette(n - 1, true);
+  else if (e.key === 'p' || e.key === 'P') setPalette(uniforms.uPalette.value + 1, true);
+});
 
 const wordsMaterial = new THREE.ShaderMaterial({
   uniforms,
@@ -224,7 +266,7 @@ function nearestWord(x, y) {
 
 // ── Cursor ───────────────────────────────────────────────────────────────────────
 // Después de la intro, el foco de color sigue al cursor. Un clic acerca la cámara
-// (modo macro) y otro clic la aleja. En macro funciona como lupa: el punto de la
+// (modo macro) y otro clic la aleja. Un doble clic reinicia la intro. En macro funciona como lupa: el punto de la
 // foto que está debajo del cursor siempre es el que se ve aumentado, así que
 // moviendo el cursor recorres la foto acercada.
 //
@@ -240,8 +282,22 @@ let spotOn = 0;
 
 function restartIntro() {
   introTime = 0;
+  rewind = null;
   macro = false;
   macroAmount = 0;
+}
+
+// Doble clic: la cámara regresa animada al primer "Te amo" (ver buildRewind) y
+// al llegar vuelve a correr la intro.
+//   rewind: la animación de regreso en curso, o null. rewindTime: su segundo.
+let rewind = null;
+let rewindTime = 0;
+
+function startRewind() {
+  const from = { x: camera.position.x, y: camera.position.y, zoom: camera.zoom };
+  rewind = buildRewind(portrait.intro, from);
+  rewindTime = 0;
+  macro = false;
 }
 
 const toNdc = (x, y) => ({ x: (x / innerWidth) * 2 - 1, y: -(y / innerHeight) * 2 + 1 });
@@ -253,12 +309,27 @@ function onPointer(e) {
 }
 canvas.addEventListener('pointermove', onPointer);
 canvas.addEventListener('pointerleave', () => (pointer.inside = false));
+// Un doble clic dispara también dos clics sueltos. Para que no muevan el zoom,
+// el clic sencillo espera un momento y se cancela si llega el doble clic.
+const DOUBLE_CLICK_MS = 250;
+let clickTimer = null;
+
 canvas.addEventListener('click', (e) => {
   onPointer(e);
-  if (!portrait) return;
-  // Un clic durante la intro solo la salta; después, cada clic alterna el zoom.
-  if (introTime < portrait.intro.duration) introTime = portrait.intro.duration;
-  else macro = !macro;
+  if (!portrait || rewind || e.detail > 1) return;
+  clearTimeout(clickTimer);
+  clickTimer = setTimeout(() => {
+    // Un clic durante la intro solo la salta; después, cada clic alterna el zoom.
+    if (introTime < portrait.intro.duration) introTime = portrait.intro.duration;
+    else macro = !macro;
+  }, DOUBLE_CLICK_MS);
+});
+
+// Doble clic: regresa con zoom al primer "Te amo" y repite la intro, para grabar en loop.
+canvas.addEventListener('dblclick', (e) => {
+  onPointer(e);
+  clearTimeout(clickTimer);
+  if (portrait && !rewind) startRewind();
 });
 
 // ── Ciclo de dibujo ──────────────────────────────────────────────────────────────
@@ -278,8 +349,18 @@ function frame() {
 
   const dt = Math.min(clock.getDelta(), 0.1);
   const now = performance.now();
-  introTime += dt;
-  const s = sample(portrait.intro, introTime);
+  let s;
+  if (rewind) {
+    rewindTime += dt;
+    s = sample(rewind, rewindTime);
+    // El retrato se apaga en el último 40 % del regreso, ya con la palabra encima.
+    s.reveal = 1 - THREE.MathUtils.smoothstep(s.progress, 0.6, 1);
+    if (s.done) restartIntro();
+    s.done = false;
+  } else {
+    introTime += dt;
+    s = sample(portrait.intro, introTime);
+  }
   const half = halfView();
 
   let mouse = null;
@@ -315,7 +396,7 @@ function frame() {
   uniforms.uSpotRadius.value = CONFIG.spotRadius * (1 - 0.45 * macroAmount);
   uniforms.uReveal.value = s.reveal;
   uniforms.uTime.value = now / 1000;
-  bloom.strength = THREE.MathUtils.lerp(0.22, 0.6, s.reveal);
+  bloom.strength = THREE.MathUtils.lerp(0.18, palette.bloom, s.reveal);
 
   // Cursor propio con brillo; el del sistema se oculta sobre la escena.
   canvas.style.cursor = s.done ? 'none' : 'default';

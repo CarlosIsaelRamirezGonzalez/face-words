@@ -23,6 +23,21 @@ export function buildIntro({ focusWord, wordZoom }) {
   return { keys, duration: keys.at(-1).t };
 }
 
+// Regreso animado al primer "Te amo", para repetir la intro en loop. Parte de
+// donde esté la cámara (retrato completo o acercada) y termina exactamente en
+// la primera clave de la intro, así que la intro puede seguir sin salto.
+//   from: { x, y, zoom } posición actual de la cámara.
+//   reveal: el retrato se apaga solo en el último tramo, cuando la palabra ya
+//   llena la pantalla.
+export function buildRewind(intro, from, duration = 4) {
+  const word = intro.keys[0];
+  const keys = [
+    { t: 0, label: 'REWIND', cam: { ...from }, reveal: 1 },
+    { t: duration, label: 'WORD', cam: { ...word.cam }, reveal: 0 },
+  ];
+  return { keys, duration };
+}
+
 // Estado en el segundo `time`; después del final se queda en el retrato. El
 // acercamiento se interpola en escala logarítmica para que pasar de 70× a 1× se
 // sienta parejo y no de golpe.
